@@ -1,5 +1,6 @@
 import { useReducedMotion } from 'motion/react'
 import { useLayoutEffect, useRef, useState } from 'react'
+import { cn } from '@/lib/cn'
 import { gsap } from '@/lib/gsap'
 import { useArchive } from '../archive-context'
 import { useExperience, useMedia, type Chapter, type Memory, type Milestone, type ResolvedMedia } from '../data'
@@ -90,7 +91,25 @@ function ChapterBlock({ chapter, milestones, memories }: { chapter: Chapter; mil
             {chapter.title}
           </h3>
           <p className="mt-5 font-serif text-2xl text-gold tabular-nums">{chapter.period}</p>
-          {chapter.description && <p className="mt-6 max-w-md leading-relaxed whitespace-pre-line text-ivory/70">{chapter.description}</p>}
+          {chapter.description && (
+            <div className="mt-8 flex max-w-md flex-col gap-4">
+              {chapter.description
+                .split(/\n\s*\n/)
+                .map((paragraph) => paragraph.trim())
+                .filter(Boolean)
+                .map((paragraph, index, all) => (
+                  <p
+                    key={index}
+                    className={cn(
+                      'leading-relaxed',
+                      index === all.length - 1 && all.length > 1 ? 'font-serif text-2xl text-gold-bright italic' : 'text-lg text-ivory/75',
+                    )}
+                  >
+                    {paragraph}
+                  </p>
+                ))}
+            </div>
+          )}
         </div>
         <div>
           {photos.length > 0 && (
@@ -170,6 +189,7 @@ export function Timeline() {
   const visible = data.chapters.filter(
     (c) =>
       c.key === 'beginning' ||
+      Boolean(c.description) ||
       preview ||
       data.milestones.some((m) => m.chapter === c.key) ||
       data.memories.some((m) => m.chapter === c.key) ||

@@ -127,9 +127,36 @@ export type Experience = {
 /** Presentation copy from the brief. Used when a chapter row has not been published. */
 export const CHAPTER_DEFAULTS: Chapter[] = [
   { key: 'beginning', kicker: 'Chapter One — The Beginning', title: 'Before the world knew her name.', period: '1996–2005', description: null, startYear: 1996, endYear: 2005 },
-  { key: 'becoming', kicker: 'Chapter Two — The Becoming', title: 'Somewhere between dreams and discoveries.', period: '2006–2015', description: null, startYear: 2006, endYear: 2015 },
-  { key: 'finding_her_way', kicker: 'Chapter Three — Finding Her Way', title: 'The woman she became.', period: '2016–2025', description: null, startYear: 2016, endYear: 2025 },
-  { key: 'thirty', kicker: 'Chapter Four — Thirty', title: 'The next chapter begins.', period: '2026', description: null, startYear: 2026, endYear: 2026 },
+  {
+    key: 'becoming',
+    kicker: 'Chapter Two — The Becoming',
+    title: 'Somewhere between dreams and discoveries.',
+    period: '2006–2015',
+    description:
+      'Between the little girl and the woman, there were years of growing. Dreams, discoveries, and the people who knew her then.\n\nThe stories from these years belong to the ones who were there.\n\nShe was already on her way.',
+    startYear: 2006,
+    endYear: 2015,
+  },
+  {
+    key: 'finding_her_way',
+    kicker: 'Chapter Three — Finding Her Way',
+    title: 'The woman she became.',
+    period: '2016–2025',
+    description:
+      'These were the years she stepped further into her own life. Friendships, moments worth keeping, and the person she was still becoming.\n\nWhat is written here comes only from the people who shared those years.\n\nAnd still, she was becoming.',
+    startYear: 2016,
+    endYear: 2025,
+  },
+  {
+    key: 'thirty',
+    kicker: 'Chapter Four — Thirty',
+    title: 'The next chapter begins.',
+    period: '2026',
+    description:
+      'Thirty is not a finish line. It is the first page of everything still ahead.\n\nThe years behind her are gathered in these pages. The years ahead are still being written.\n\nHere, thirty begins.',
+    startYear: 2026,
+    endYear: 2026,
+  },
 ]
 
 export const MEMORY_CATEGORIES = [
