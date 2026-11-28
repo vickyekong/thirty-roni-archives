@@ -2,6 +2,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { LiquidGlass } from '@/components/glass/LiquidGlass'
+import { PublicAlbum } from './PublicAlbum'
 import type { ExperienceAccess } from '@/features/experience/access'
 import { useAuth } from '@/lib/auth'
 import { formatInLagos, useCountdown, useSiteSettings } from '@/lib/launch'
@@ -129,6 +130,7 @@ export function GatePage({ access, onLaunch, onExplore }: Props) {
             </Link>
           </motion.div>
         )}
+        <PublicAlbum />
         {note && <p className="mt-10 max-w-md text-sm leading-relaxed text-grey">{note}</p>}
         {auth.status === 'signed-in' && (
           <button
