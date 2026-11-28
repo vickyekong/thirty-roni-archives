@@ -66,10 +66,11 @@ export function PublicAlbum() {
 
   return (
     <div className="mt-16 w-full">
-      <div className="relative mx-auto aspect-[4/5] w-full max-w-md">
+      <div className={cn('relative mx-auto aspect-[4/5] w-full max-w-md', small[2] && 'mb-16')}>
         {frame(featured, cn('top-0 z-10 -rotate-[1.5deg]', small[0] ? 'left-[8%] w-[74%]' : 'left-[10%] w-[80%]'), 'aspect-[4/5]', true)}
         {small[0] && frame(small[0], 'top-[46%] right-0 z-20 w-[40%] rotate-[3deg]', 'aspect-square')}
         {small[1] && frame(small[1], 'bottom-[-4%] left-0 z-20 w-[36%] -rotate-[4deg]', 'aspect-[4/5]')}
+        {small[2] && frame(small[2], 'bottom-[-16%] right-[4%] z-30 w-[34%] rotate-[2deg]', 'aspect-square')}
       </div>
       {rest.length > 0 && (
         <ul className="mx-auto mt-10 flex max-w-md justify-center">
