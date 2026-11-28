@@ -1,9 +1,9 @@
 import { useReducedMotion } from 'motion/react'
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { gsap } from '@/lib/gsap'
 import { useArchive } from '../archive-context'
-import { useExperience, useMedia, type Chapter, type Memory, type Milestone } from '../data'
-import { Photo, PreviewEmpty, SectionHeader, SourceTag } from '../ui'
+import { useExperience, useMedia, type Chapter, type Memory, type Milestone, type ResolvedMedia } from '../data'
+import { Dialog, Photo, PreviewEmpty, SectionHeader, SourceTag } from '../ui'
 import { ChapterOne } from './ChapterOne'
 
 const TINTS: Record<Chapter['key'], string> = {
@@ -68,10 +68,13 @@ function MilestoneItem({ m, memories }: { m: Milestone; memories: Memory[] }) {
 
 function ChapterBlock({ chapter, milestones, memories }: { chapter: Chapter; milestones: Milestone[]; memories: Memory[] }) {
   const { data } = useExperience()
+  const media = useMedia()
   const { openMemory } = useArchive()
+  const [open, setOpen] = useState<ResolvedMedia | null>(null)
   const chapterMemories = memories.filter((m) => m.chapter === chapter.key)
   const unlinked = chapterMemories.filter((m) => !milestones.some((ms) => ms.memoryIds.includes(m.id)))
-  const empty = milestones.length === 0 && chapterMemories.length === 0
+  const photos = (data.chapterPhotos[chapter.key] ?? []).map(media).filter((photo) => photo !== null)
+  const empty = milestones.length === 0 && chapterMemories.length === 0 && photos.length === 0
 
   return (
     <article
@@ -90,6 +93,25 @@ function ChapterBlock({ chapter, milestones, memories }: { chapter: Chapter; mil
           {chapter.description && <p className="mt-6 max-w-md leading-relaxed whitespace-pre-line text-ivory/70">{chapter.description}</p>}
         </div>
         <div>
+          {photos.length > 0 && (
+            <ul className="grid gap-6 sm:grid-cols-2">
+              {photos.map((photo, index) => (
+                <li key={photo.id} className={index % 2 ? 'sm:mt-10' : undefined}>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(photo)}
+                    aria-label={`${photo.alt_text ?? 'Photograph'}. Open larger`}
+                    className="block w-full cursor-zoom-in border border-gold/40 bg-[#1a191e] p-2 shadow-[0_30px_60px_-30px_rgba(0,0,0,0.9)]"
+                  >
+                    <Photo media={photo} className="aspect-[3/4]" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Dialog open={open !== null} onClose={() => setOpen(null)} title={open?.alt_text ?? 'Photograph'}>
+            {open && <Photo media={open} eager className="max-h-[70dvh] object-contain" />}
+          </Dialog>
           {empty ? (
             <PreviewEmpty to="/admin/timeline">
               No published milestones or memories in {chapter.kicker.split('—')[1]?.trim() ?? 'this chapter'} yet. Approved memories and
@@ -146,7 +168,12 @@ export function Timeline() {
 
   // Chapter One always opens the timeline: its editorial introduction stands even before memories arrive.
   const visible = data.chapters.filter(
-    (c) => c.key === 'beginning' || preview || data.milestones.some((m) => m.chapter === c.key) || data.memories.some((m) => m.chapter === c.key),
+    (c) =>
+      c.key === 'beginning' ||
+      preview ||
+      data.milestones.some((m) => m.chapter === c.key) ||
+      data.memories.some((m) => m.chapter === c.key) ||
+      (data.chapterPhotos[c.key]?.length ?? 0) > 0,
   )
 
   useLayoutEffect(() => {

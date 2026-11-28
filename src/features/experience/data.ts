@@ -117,6 +117,8 @@ export type Experience = {
   chapterOne: ChapterOneContent
   /** Curators preview Chapter One's saved-but-unpublished arrangement; everyone else gets the published one or the defaults. */
   chapterOneDraft: boolean
+  /** Photographs placed in a chapter before it has memories. Keys match `chapter_<chapter key>`. */
+  chapterPhotos: Partial<Record<Chapter['key'], string[]>>
   media: Record<string, ExpMedia>
   /** Editorial slots currently filled with sample copy (curators only). */
   sampleEditorial: string[]
@@ -258,6 +260,13 @@ export async function loadExperience({ curator = false }: { curator?: boolean } 
   const rawMusic = editorial.has('music') ? parseEditorial('music', editorial.get('music')) : DEFAULT_MUSIC
   const music = rawMusic.mediaId ? rawMusic : null
   const chapterOneDraft = Boolean(chapterOneRow.data && !chapterOneRow.data.is_published)
+  const chapterPhotos: Experience['chapterPhotos'] = {}
+  for (const key of ['becoming', 'finding_her_way', 'thirty'] as const) {
+    const raw = editorial.get(`chapter_${key}`)
+    const ids = raw && typeof raw === 'object' && Array.isArray((raw as { mediaIds?: unknown }).mediaIds) ? (raw as { mediaIds: unknown[] }).mediaIds : []
+    const photos = ids.filter((id): id is string => typeof id === 'string')
+    if (photos.length) chapterPhotos[key] = photos
+  }
   const chapterOne = chapterOneDraft
     ? parseEditorial('chapter_one', chapterOneRow.data!.content)
     : editorial.has('chapter_one')
@@ -350,6 +359,7 @@ export async function loadExperience({ curator = false }: { curator?: boolean } 
     times?.coverStory.mediaId,
     ...(times ? [...times.familyMemories, ...times.friendshipChronicles, ...times.photoFeatures].map((s) => s.mediaId) : []),
     music?.mediaId,
+    ...Object.values(chapterPhotos).flat(),
   ].filter((x): x is string => Boolean(x))
   const chapterOneMedia = [
     ...chapterOne.album.map((a) => a.mediaId),
@@ -370,6 +380,7 @@ export async function loadExperience({ curator = false }: { curator?: boolean } 
     music: music && media[music.mediaId!] ? music : null,
     chapterOne,
     chapterOneDraft,
+    chapterPhotos,
     media,
     sampleEditorial: (content.data ?? []).filter((row) => row.is_sample).map((row) => row.key as string),
   }
@@ -389,6 +400,7 @@ const EMPTY_EXPERIENCE: Experience = {
   music: null,
   chapterOne: DEFAULT_CHAPTER_ONE,
   chapterOneDraft: false,
+  chapterPhotos: {},
   media: {},
   sampleEditorial: [],
 }
