@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Spinner } from '@/components/ui/Spinner'
 import { Archive } from './Archive'
-import { MusicButton, PeekBanner, PreviewBanner } from './chrome'
+import { BackToCountdown, MusicButton, PeekBanner, PreviewBanner } from './chrome'
 import { ExperienceContext, useExperienceData } from './data'
 import { Opening } from './Opening'
 
-type Props = { preview: boolean; live: boolean; roni: boolean; onExitPeek?: () => void }
+type Props = { preview: boolean; live: boolean; roni: boolean; onExitPeek?: () => void; onBack?: () => void }
 
-/** With `onExitPeek` this is the public sneak peek: no data is loaded, only placeholders. */
-export function ExperienceApp({ preview, live, roni, onExitPeek }: Props) {
+/** With `onExitPeek` this is the public sneak peek: no data is loaded, only placeholders. `onBack` opens the real published archive and can return to the countdown. */
+export function ExperienceApp({ preview, live, roni, onExitPeek, onBack }: Props) {
   const peek = Boolean(onExitPeek)
   const { data, urls, error } = useExperienceData({ peek, curator: preview })
   const [entered, setEntered] = useState(false)
@@ -42,7 +42,7 @@ export function ExperienceApp({ preview, live, roni, onExitPeek }: Props) {
         />
       )}
       <MusicButton />
-      {onExitPeek ? <PeekBanner onExit={onExitPeek} /> : preview && <PreviewBanner live={live} />}
+      {onExitPeek ? <PeekBanner onExit={onExitPeek} /> : onBack ? <BackToCountdown onBack={onBack} /> : preview && <PreviewBanner live={live} />}
     </ExperienceContext>
   )
 }

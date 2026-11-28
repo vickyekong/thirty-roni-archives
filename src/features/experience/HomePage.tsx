@@ -23,7 +23,7 @@ export function HomePage() {
           preview={false}
           live={false}
           roni={false}
-          onExitPeek={() => {
+          onBack={() => {
             window.scrollTo(0, 0)
             setPeeking(false)
           }}

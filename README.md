@@ -134,7 +134,7 @@ Chapter One has its own composition in the timeline: an introduction, a family a
 - **Family letter.** Choose up to three published people cards or letters. With none chosen, or none published with real words, the section is left out for Roni. Nothing is generated.
 - **Preview.** Saving unpublished keeps it as a draft that only appears in your curator preview (tagged "unpublished draft"). Roni sees the published version, or the default wording with automatic arrangement. Publishing also publishes the photos it uses.
 
-Only published, approved, verified content reaches Roni; contributors appear by their approved display name, with the relationship from their published people card. The published Chapter One photographs also appear on the public countdown, before the rest of the archive opens. `chapter_one_public_photos` returns only those images.
+Only published, approved, verified content reaches Roni; contributors appear by their approved display name, with the relationship from their published people card. The published Chapter One photographs also appear on the public countdown. Explore now opens the same published archive Roni will see: sample rows and unpublished files stay hidden, and people cards whose message still begins with "Placeholder:" are unpublished. `chapter_one_public_photos` returns only the Chapter One images.
 
 ## Sample content
 

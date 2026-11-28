@@ -135,6 +135,16 @@ export function PeekBanner({ onExit }: { onExit: () => void }) {
   )
 }
 
+export function BackToCountdown({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="fixed right-3 bottom-3 z-50 rounded-full border border-gold/40 bg-midnight/90 px-4 py-2 text-xs backdrop-blur sm:right-4 sm:bottom-4">
+      <button type="button" onClick={onBack} className="cursor-pointer text-gold underline underline-offset-4">
+        Back to the countdown
+      </button>
+    </div>
+  )
+}
+
 export function PreviewBanner({ live }: { live: boolean }) {
   const { settings } = useSiteSettings()
   return (
