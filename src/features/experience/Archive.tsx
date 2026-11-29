@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArchiveContext } from './archive-context'
 import { ChapterNav, scrollToSection } from './chrome'
 import { useExperience } from './data'
+import { ContactSheet } from './sections/ContactSheet'
 import { Finale } from './sections/Finale'
 import { Letters } from './sections/Letters'
 import { MemoryDialog, MemoryVault } from './sections/MemoryVault'
@@ -77,6 +78,7 @@ export function Archive() {
         <main>
           <Timeline />
           <ThroughTheirEyes />
+          <ContactSheet />
           <MemoryVault />
           <Wishes />
           <RoniTimes />

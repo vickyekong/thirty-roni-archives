@@ -23,19 +23,23 @@ export async function signMedia(items: MediaRef[]): Promise<Record<string, strin
     if (hit && now - hit.at < REUSE_FOR_MS) out[item.id] = hit.url
     else missing.set(item.bucket, [...(missing.get(item.bucket) ?? []), item])
   }
+  const CHUNK = 80
   await Promise.all(
     [...missing].map(async ([bucket, refs]) => {
-      const { data } = await supabase.storage.from(bucket).createSignedUrls(
-        refs.map((r) => r.storage_path),
-        SIGNED_URL_SECONDS,
-      )
-      data?.forEach((signed, i) => {
-        const ref = refs[i]
-        if (ref && signed.signedUrl) {
-          out[ref.id] = signed.signedUrl
-          cache.set(keyOf(ref), { url: signed.signedUrl, at: now })
-        }
-      })
+      for (let start = 0; start < refs.length; start += CHUNK) {
+        const slice = refs.slice(start, start + CHUNK)
+        const { data } = await supabase.storage.from(bucket).createSignedUrls(
+          slice.map((r) => r.storage_path),
+          SIGNED_URL_SECONDS,
+        )
+        data?.forEach((signed, i) => {
+          const ref = slice[i]
+          if (ref && signed.signedUrl) {
+            out[ref.id] = signed.signedUrl
+            cache.set(keyOf(ref), { url: signed.signedUrl, at: now })
+          }
+        })
+      }
     }),
   )
   return out

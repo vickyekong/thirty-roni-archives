@@ -8,6 +8,7 @@ import { useExperience, useMedia } from './data'
 const SECTIONS = [
   { id: 'timeline', label: 'Timeline' },
   { id: 'people', label: 'Their Eyes' },
+  { id: 'photographs', label: 'Pictures' },
   { id: 'vault', label: 'Vault' },
   { id: 'wishes', label: 'Wishes' },
   { id: 'times', label: 'The Times' },

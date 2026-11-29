@@ -119,6 +119,8 @@ export type Experience = {
   chapterOneDraft: boolean
   /** Photographs placed in a chapter before it has memories. Keys match `chapter_<chapter key>`. */
   chapterPhotos: Partial<Record<Chapter['key'], string[]>>
+  /** Published photographs that have not been placed in a chapter, the countdown, or a story. */
+  loosePhotoIds: string[]
   media: Record<string, ExpMedia>
   /** Editorial slots currently filled with sample copy (curators only). */
   sampleEditorial: string[]
@@ -392,7 +394,26 @@ export async function loadExperience({ curator = false }: { curator?: boolean } 
     ...chapterOne.album.map((a) => a.mediaId),
     ...chapterOne.moments.flatMap((m) => [...m.mediaIds, m.narrationId]),
   ].filter((x): x is string => Boolean(x))
+  const placed = new Set<string>([...mediaIds, ...chapterOneMedia])
+  const collectPlaced = (value: unknown) => {
+    if (typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) placed.add(value)
+    else if (Array.isArray(value)) value.forEach(collectPlaced)
+    else if (value && typeof value === 'object') Object.values(value).forEach(collectPlaced)
+  }
+  editorial.forEach(collectPlaced)
+  const { data: library, error: libraryError } = await supabase
+    .from('media_assets')
+    .select(MEDIA_COLUMNS)
+    .eq('collection_id', cid)
+    .eq('kind', 'image')
+    .eq('status', 'verified')
+    .eq('is_published', true)
+    .eq('is_sample', false)
+    .order('created_at')
+  if (libraryError) throw libraryError
+  const loose = ((library ?? []) as ExpMedia[]).filter((image) => !placed.has(image.id))
   const media = chapterOneDraft ? await loadMedia(mediaIds, chapterOneMedia) : await loadMedia([...mediaIds, ...chapterOneMedia])
+  for (const image of loose) media[image.id] = image
 
   return {
     chapters: chapterList,
@@ -408,6 +429,7 @@ export async function loadExperience({ curator = false }: { curator?: boolean } 
     chapterOne,
     chapterOneDraft,
     chapterPhotos,
+    loosePhotoIds: loose.map((image) => image.id),
     media,
     sampleEditorial: (content.data ?? []).filter((row) => row.is_sample).map((row) => row.key as string),
   }
@@ -428,6 +450,7 @@ const EMPTY_EXPERIENCE: Experience = {
   chapterOne: DEFAULT_CHAPTER_ONE,
   chapterOneDraft: false,
   chapterPhotos: {},
+  loosePhotoIds: [],
   media: {},
   sampleEditorial: [],
 }
@@ -446,10 +469,15 @@ export function useExperienceData({ peek = false, curator = false }: { peek?: bo
     let active = true
     loadExperience({ curator })
       .then(async (exp) => {
-        const signed = await signMedia(Object.values(exp.media))
+        const priority = Object.values(exp.media).filter((item) => !exp.loosePhotoIds.includes(item.id))
+        const signed = await signMedia(priority)
         if (!active) return
         setUrls(signed)
         setData(exp)
+        const rest = exp.loosePhotoIds.map((id) => exp.media[id]).filter((item) => item !== undefined)
+        if (rest.length === 0) return
+        const more = await signMedia(rest)
+        if (active) setUrls((prev) => ({ ...prev, ...more }))
       })
       .catch(() => active && setError('The archive could not be loaded. Please refresh to try again.'))
     return () => {

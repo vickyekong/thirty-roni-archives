@@ -1,14 +1,23 @@
 import { motion, useReducedMotion } from 'motion/react'
+import { useState } from 'react'
 import { useExperience, useMedia, type Person } from '../data'
-import { MediaPlayer, monogram, Photo, PreviewEmpty, SectionHeader, SourceTag } from '../ui'
+import { Dialog, MediaPlayer, monogram, Photo, PreviewEmpty, SectionHeader, SourceTag } from '../ui'
 
-function PersonCard({ person, index }: { person: Person; index: number }) {
+/** A message this long is a letter. Shorter notes stay on the card. */
+const LETTER_LENGTH = 800
+
+function openingLine(message: string) {
+  return message.split(/\n\s*\n/).map((part) => part.trim()).find(Boolean) ?? message
+}
+
+function PersonCard({ person, index, onOpenLetter }: { person: Person; index: number; onOpenLetter: (person: Person) => void }) {
   const media = useMedia()
   const reduce = useReducedMotion()
   const portrait = media(person.portraitId)
   const voice = media(person.voiceId)
   const video = media(person.videoId)
   const initial = monogram(person.name, '·')
+  const letter = Boolean(person.message && person.message.length > LETTER_LENGTH)
 
   return (
     <motion.li
@@ -33,8 +42,17 @@ function PersonCard({ person, index }: { person: Person; index: number }) {
           {person.relationship && <p className="mt-1 text-xs tracking-[0.25em] text-gold uppercase">{person.relationship}</p>}
           {person.message && (
             <blockquote className="mt-5 font-serif text-xl leading-relaxed whitespace-pre-line text-ivory/85 italic">
-              “{person.message}”
+              “{letter ? openingLine(person.message) : person.message}”
             </blockquote>
+          )}
+          {letter && (
+            <button
+              type="button"
+              onClick={() => onOpenLetter(person)}
+              className="mt-5 cursor-pointer self-start text-xs tracking-[0.22em] text-gold uppercase underline-offset-4 hover:text-gold-bright hover:underline"
+            >
+              Open the letter
+            </button>
           )}
           {voice && (
             <div className="mt-6">
@@ -56,6 +74,7 @@ function PersonCard({ person, index }: { person: Person; index: number }) {
 
 export function ThroughTheirEyes() {
   const { data, preview } = useExperience()
+  const [letter, setLetter] = useState<Person | null>(null)
   if (data.people.length === 0 && !preview) return null
   return (
     <section id="people" aria-labelledby="people-title" className="px-6 py-28 sm:py-36">
@@ -66,11 +85,19 @@ export function ThroughTheirEyes() {
         ) : (
           <ul className="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {data.people.map((p, i) => (
-              <PersonCard key={p.id} person={p} index={i} />
+              <PersonCard key={p.id} person={p} index={i} onOpenLetter={setLetter} />
             ))}
           </ul>
         )}
       </div>
+      <Dialog open={letter !== null} onClose={() => setLetter(null)} title={letter ? `A letter from ${letter.name}` : ''} tone="paper">
+        {letter?.message && (
+          <article className="font-serif">
+            <p className="text-xl leading-relaxed whitespace-pre-line">{letter.message}</p>
+            <p className="mt-8 text-right text-2xl italic">— {letter.name}</p>
+          </article>
+        )}
+      </Dialog>
     </section>
   )
 }
