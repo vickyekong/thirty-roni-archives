@@ -32,7 +32,7 @@ function PersonCard({ person, index }: { person: Person; index: number }) {
           </h3>
           {person.relationship && <p className="mt-1 text-xs tracking-[0.25em] text-gold uppercase">{person.relationship}</p>}
           {person.message && (
-            <blockquote className="mt-5 flex-1 font-serif text-xl leading-relaxed whitespace-pre-line text-ivory/85 italic">
+            <blockquote className="mt-5 font-serif text-xl leading-relaxed whitespace-pre-line text-ivory/85 italic">
               “{person.message}”
             </blockquote>
           )}
@@ -64,7 +64,7 @@ export function ThroughTheirEyes() {
         {data.people.length === 0 ? (
           <PreviewEmpty to="/admin/people">No contributor cards are published yet. Cards are created when you add approved submissions to the archive.</PreviewEmpty>
         ) : (
-          <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {data.people.map((p, i) => (
               <PersonCard key={p.id} person={p} index={i} />
             ))}
