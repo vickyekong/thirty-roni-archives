@@ -75,7 +75,7 @@ export function ChapterNav() {
   )
 }
 
-/** Optional soundtrack. Nothing plays until the visitor presses play. */
+/** Optional soundtrack. It tries to begin quietly, then retries on the first interaction if autoplay is blocked. */
 export function MusicButton() {
   const { data } = useExperience()
   const media = useMedia()
@@ -85,8 +85,29 @@ export function MusicButton() {
 
   useEffect(() => {
     const el = audio.current
-    return () => el?.pause()
-  }, [])
+    if (!el) return
+    el.volume = 0.18
+
+    const cleanup = () => {
+      window.removeEventListener('pointerdown', start)
+      window.removeEventListener('keydown', start)
+    }
+    const start = (event?: Event) => {
+      if (event?.target instanceof Element && event.target.closest('[data-music-toggle]')) return
+      void el.play().then(cleanup).catch(() => undefined)
+    }
+
+    // Audible autoplay is browser-controlled. A first tap/click is the reliable fallback.
+    void el.play().catch(() => {
+      window.addEventListener('pointerdown', start)
+      window.addEventListener('keydown', start)
+    })
+
+    return () => {
+      cleanup()
+      el.pause()
+    }
+  }, [track?.url])
 
   if (!track || !data.music) return null
   const label = [data.music.title, data.music.credit].filter(Boolean).join(' — ')
@@ -100,8 +121,9 @@ export function MusicButton() {
 
   return (
     <div className="fixed bottom-4 left-4 z-50">
-      <audio ref={audio} src={track.url} preload="none" loop onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
+      <audio ref={audio} src={track.url} preload="auto" autoPlay loop onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
       <button
+        data-music-toggle
         type="button"
         onClick={toggle}
         aria-pressed={playing}
