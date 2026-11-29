@@ -26,6 +26,29 @@ export type ExpMedia = MediaRef & {
   transcript: string | null
   width: number | null
   height: number | null
+  original_filename?: string | null
+  created_at?: string
+}
+
+/** A date the file was given, written as YYYY-MM-DD in its name. Nothing is guessed. */
+export function dateWrittenOnFile(filename: string | null | undefined): string | null {
+  const match = filename?.match(/(?:^|\/)((?:19|20)\d{2})-(\d{2})-(\d{2})(?!\d)/)
+  if (!match) return null
+  const month = Number(match[2])
+  const day = Number(match[3])
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null
+  return `${match[1]}-${match[2]}-${match[3]}`
+}
+
+/** Newest dated file first. Files with no date follow, newest added first. */
+function byNewestFirst(a: ExpMedia, b: ExpMedia) {
+  const ad = dateWrittenOnFile(a.original_filename)
+  const bd = dateWrittenOnFile(b.original_filename)
+  if (ad && bd && ad !== bd) return ad < bd ? 1 : -1
+  if (ad && !bd) return -1
+  if (!ad && bd) return 1
+  if (ad && bd) return (a.original_filename ?? '').localeCompare(b.original_filename ?? '')
+  return (b.created_at ?? '').localeCompare(a.created_at ?? '')
 }
 
 /** Where an item came from. Only loaded for curators, to label the preview. */
@@ -403,15 +426,14 @@ export async function loadExperience({ curator = false }: { curator?: boolean } 
   editorial.forEach(collectPlaced)
   const { data: library, error: libraryError } = await supabase
     .from('media_assets')
-    .select(MEDIA_COLUMNS)
+    .select(`${MEDIA_COLUMNS}, original_filename, created_at`)
     .eq('collection_id', cid)
-    .eq('kind', 'image')
+    .in('kind', ['image', 'video'])
     .eq('status', 'verified')
     .eq('is_published', true)
     .eq('is_sample', false)
-    .order('created_at')
   if (libraryError) throw libraryError
-  const loose = ((library ?? []) as ExpMedia[]).filter((image) => !placed.has(image.id))
+  const loose = ((library ?? []) as ExpMedia[]).filter((image) => !placed.has(image.id)).sort(byNewestFirst)
   const media = chapterOneDraft ? await loadMedia(mediaIds, chapterOneMedia) : await loadMedia([...mediaIds, ...chapterOneMedia])
   for (const image of loose) media[image.id] = image
 
