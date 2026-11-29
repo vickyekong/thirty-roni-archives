@@ -14,11 +14,13 @@ const TINTS: Record<Chapter['key'], string> = {
   thirty: 'rgba(216,189,134,0.14)',
 }
 
-function MilestoneItem({ m, memories }: { m: Milestone; memories: Memory[] }) {
+function MilestoneItem({ m, memories, onOpen }: { m: Milestone; memories: Memory[]; onOpen: (photo: ResolvedMedia) => void }) {
   const media = useMedia()
   const { openMemory } = useArchive()
   const featured = media(m.featuredId)
-  const photos = m.photoIds.map(media).filter((x) => x !== null)
+  const photos = [featured, ...m.photoIds.map(media)].filter((x): x is ResolvedMedia => x !== null && x.kind === 'image')
+  const seen = new Set<string>()
+  const frames = photos.filter((photo) => (seen.has(photo.id) ? false : (seen.add(photo.id), true)))
   const linked = m.memoryIds.map((id) => memories.find((x) => x.id === id)).filter((x): x is Memory => Boolean(x))
 
   return (
@@ -29,17 +31,19 @@ function MilestoneItem({ m, memories }: { m: Milestone; memories: Memory[] }) {
       <h4 className="mt-4 font-serif text-3xl text-ivory">{m.title}</h4>
       {m.description && <p className="mt-3 max-w-prose leading-relaxed whitespace-pre-line text-ivory/75">{m.description}</p>}
       <SourceTag source={m.source} edit={`/admin/timeline?edit=${m.id}`} className="mt-4 max-w-prose" />
-      {featured && (
-        <figure className="mt-6 overflow-hidden rounded-2xl border border-ivory/10">
-          <Photo media={featured} className="max-h-[70vh]" />
-          {featured.caption && <figcaption className="px-4 py-3 text-sm text-grey">{featured.caption}</figcaption>}
-        </figure>
-      )}
-      {photos.length > 0 && (
-        <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {photos.map((p) => (
-            <li key={p.id} className="overflow-hidden rounded-xl border border-ivory/10">
-              <Photo media={p} className="aspect-square" />
+      {frames.length > 0 && (
+        <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+          {frames.map((p) => (
+            <li key={p.id}>
+              <button
+                type="button"
+                onClick={() => onOpen(p)}
+                aria-label={`${p.caption || p.alt_text || 'Photograph'}. Open larger`}
+                className="block w-full cursor-zoom-in border border-gold/40 bg-[#1a191e] p-2 text-left shadow-[0_30px_60px_-30px_rgba(0,0,0,0.9)]"
+              >
+                <Photo media={p} className="aspect-[3/4]" />
+                {p.caption && <span className="mt-2 block px-1 font-serif text-sm text-ivory/70 italic">{p.caption}</span>}
+              </button>
             </li>
           ))}
         </ul>
@@ -74,7 +78,11 @@ function ChapterBlock({ chapter, milestones, memories }: { chapter: Chapter; mil
   const [open, setOpen] = useState<ResolvedMedia | null>(null)
   const chapterMemories = memories.filter((m) => m.chapter === chapter.key)
   const unlinked = chapterMemories.filter((m) => !milestones.some((ms) => ms.memoryIds.includes(m.id)))
-  const photos = (data.chapterPhotos[chapter.key] ?? []).map(media).filter((photo) => photo !== null)
+  const onTimeline = new Set(milestones.flatMap((m) => [m.featuredId, ...m.photoIds]).filter((id): id is string => Boolean(id)))
+  const photos = (data.chapterPhotos[chapter.key] ?? []).flatMap((id) => {
+    const photo = media(id)
+    return photo && !onTimeline.has(photo.id) ? [photo] : []
+  })
   const empty = milestones.length === 0 && chapterMemories.length === 0 && photos.length === 0
 
   return (
@@ -112,6 +120,17 @@ function ChapterBlock({ chapter, milestones, memories }: { chapter: Chapter; mil
           )}
         </div>
         <div>
+          {milestones.length > 0 && (
+            <div className="relative mb-16 pl-9">
+              <span aria-hidden="true" className="absolute top-0 left-0 h-full w-px bg-ivory/10" />
+              <span aria-hidden="true" className="tl-line absolute top-0 left-0 h-full w-px origin-top bg-gradient-to-b from-gold-bright to-gold/40" />
+              <ol>
+                {milestones.map((m) => (
+                  <MilestoneItem key={m.id} m={m} memories={data.memories} onOpen={setOpen} />
+                ))}
+              </ol>
+            </div>
+          )}
           {photos.length > 0 && (
             <ul className="grid gap-6 sm:grid-cols-2">
               {photos.map((photo, index) => (
@@ -128,7 +147,14 @@ function ChapterBlock({ chapter, milestones, memories }: { chapter: Chapter; mil
               ))}
             </ul>
           )}
-          <Dialog open={open !== null} onClose={() => setOpen(null)} title={open?.alt_text ?? 'Photograph'}>
+          {chapter.key === 'finding_her_way' && (
+            <p className="mt-10">
+              <a href="#photographs" className="text-xs tracking-[0.22em] text-gold uppercase underline-offset-4 hover:text-gold-bright hover:underline">
+                The photographs still without a story
+              </a>
+            </p>
+          )}
+          <Dialog open={open !== null} onClose={() => setOpen(null)} title={open?.caption || open?.alt_text || 'Photograph'}>
             {open && <Photo media={open} eager className="max-h-[70dvh] object-contain" />}
           </Dialog>
           {empty ? (
@@ -138,17 +164,6 @@ function ChapterBlock({ chapter, milestones, memories }: { chapter: Chapter; mil
             </PreviewEmpty>
           ) : (
             <>
-              {milestones.length > 0 && (
-                <div className="relative pl-9">
-                  <span aria-hidden="true" className="absolute top-0 left-0 h-full w-px bg-ivory/10" />
-                  <span aria-hidden="true" className="tl-line absolute top-0 left-0 h-full w-px origin-top bg-gradient-to-b from-gold-bright to-gold/40" />
-                  <ol>
-                    {milestones.map((m) => (
-                      <MilestoneItem key={m.id} m={m} memories={data.memories} />
-                    ))}
-                  </ol>
-                </div>
-              )}
               {unlinked.length > 0 && (
                 <div className={milestones.length > 0 ? 'mt-16' : undefined}>
                   <p className="eyebrow">Memories from this chapter</p>

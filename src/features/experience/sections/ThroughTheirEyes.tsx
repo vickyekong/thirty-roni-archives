@@ -49,9 +49,10 @@ function PersonCard({ person, index, onOpenLetter }: { person: Person; index: nu
             <button
               type="button"
               onClick={() => onOpenLetter(person)}
-              className="mt-5 cursor-pointer self-start text-xs tracking-[0.22em] text-gold uppercase underline-offset-4 hover:text-gold-bright hover:underline"
+              className="mt-6 cursor-pointer rounded-sm bg-[#f3ecdf] px-5 py-4 text-left text-midnight"
             >
-              Open the letter
+              <span className="text-xs tracking-[0.22em] text-burgundy uppercase">A letter</span>
+              <span className="mt-1 block font-serif text-2xl">Open the letter from {person.name}</span>
             </button>
           )}
           {voice && (
