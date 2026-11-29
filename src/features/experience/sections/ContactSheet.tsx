@@ -18,12 +18,19 @@ export function ContactSheet() {
     () =>
       data.loosePhotoIds.flatMap((id) => {
         const row = data.media[id]
-        if (!row || (row.kind !== 'image' && row.kind !== 'video')) return []
+        if (!row || (row.kind !== 'image' && row.kind !== 'video') || !shownInPictures(row)) return []
         return [{ ...row, url: row.kind === 'image' ? (thumbs[id] ?? '') : '' }]
       }),
     [data.loosePhotoIds, data.media, thumbs],
   )
-  const groups = useMemo(() => groupByYear(items), [items])
+  const rows = useMemo(() => {
+    const pages: { item: ResolvedMedia; index: number }[][] = []
+    items.forEach((item, index) => {
+      const page = Math.floor(index / 24)
+      ;(pages[page] ??= []).push({ item, index })
+    })
+    return pages
+  }, [items])
   const setWatchingTo = useCallback((next: boolean) => setWatching(next), [])
 
   const go = useCallback(
@@ -65,7 +72,7 @@ export function ContactSheet() {
           id="photographs-title"
           eyebrow="Gathered, not yet told"
           title="The photographs"
-          intro="From the newest to the oldest. Open one and slide through them, or let them play."
+          intro="Open one and slide through them, or let them play."
         />
         {items.length > 1 && (
           <div className="mb-12 flex justify-center">
@@ -81,25 +88,22 @@ export function ContactSheet() {
         {items.length === 0 ? (
           <p className="text-ivory/60">The photographs are being gathered.</p>
         ) : (
-          <div className="flex flex-col gap-16">
-            {groups.map((group) => (
-              <section key={group.label} aria-label={group.label} className="[contain-intrinsic-size:auto_32rem] [content-visibility:auto]">
-                <h3 className="display mb-6 text-5xl text-gold-bright tabular-nums sm:text-6xl">{group.label}</h3>
-                <ul className="grid auto-rows-[7.5rem] grid-cols-2 gap-2 sm:auto-rows-[9.5rem] sm:grid-cols-4 sm:gap-3 lg:grid-cols-6">
-                  {group.items.map(({ item, index: at }, slot) => (
-                    <li key={item.id} className={cn('relative', spanFor(slot, group.items.length))}>
-                      <button
-                        type="button"
-                        onClick={() => openAt(at, false)}
-                        aria-label={`${labelFor(item)}. Open larger`}
-                        className="absolute inset-0 cursor-zoom-in overflow-hidden bg-midnight-raised"
-                      >
-                        <Frame item={item} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+          <div className="flex flex-col gap-2 sm:gap-3">
+            {rows.map((row) => (
+              <ul key={row[0]?.item.id} className="grid auto-rows-[7.5rem] grid-cols-2 gap-2 sm:auto-rows-[9.5rem] sm:grid-cols-4 sm:gap-3 lg:grid-cols-6 [contain-intrinsic-size:auto_32rem] [content-visibility:auto]">
+                {row.map(({ item, index: at }) => (
+                  <li key={item.id} className={cn('relative', spanFor(at, items.length))}>
+                    <button
+                      type="button"
+                      onClick={() => openAt(at, false)}
+                      aria-label={`${labelFor(item)}. Open larger`}
+                      className="absolute inset-0 cursor-zoom-in overflow-hidden bg-midnight-raised"
+                    >
+                      <Frame item={item} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
             ))}
           </div>
         )}
@@ -121,17 +125,10 @@ export function ContactSheet() {
   )
 }
 
-function groupByYear(items: ResolvedMedia[]) {
-  const groups: { label: string; items: { item: ResolvedMedia; index: number }[] }[] = []
-  items.forEach((item, index) => {
-    const date = dateWrittenOnFile(item.original_filename)
-    const label = date ? date.slice(0, 4) : 'Without a year'
-    const entry = { item, index }
-    const last = groups[groups.length - 1]
-    if (last?.label === label) last.items.push(entry)
-    else groups.push({ label, items: [entry] })
-  })
-  return groups
+/** The 2025 and 2026 files in this room are incomplete stills, so they stay out of the grid. */
+function shownInPictures(item: { original_filename?: string | null }) {
+  const year = dateWrittenOnFile(item.original_filename)?.slice(0, 4)
+  return year !== '2025' && year !== '2026'
 }
 
 function spanFor(index: number, count: number) {
@@ -250,7 +247,6 @@ function Reel({
     return () => video.removeEventListener('volumechange', onVolume)
   }, [item, onWatch, watching])
 
-  const date = dateWrittenOnFile(item?.original_filename)
   const atEnd = index !== null && index >= items.length - 1
   const atStart = index === 0
 
@@ -271,9 +267,8 @@ function Reel({
       {item && index !== null && (
         <div className="flex h-full flex-col">
           <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-8">
-            <p id={titleId} className="font-serif text-lg text-gold-bright tabular-nums">
-              <span>{date ? date.slice(0, 4) : 'Without a year'}</span>
-              <span className="ml-3 text-sm tracking-[0.18em] text-ivory/60 uppercase">{`, ${index + 1} of ${items.length}`}</span>
+            <p id={titleId} className="font-serif text-lg tracking-[0.18em] text-gold-bright uppercase tabular-nums">
+              {index + 1} of {items.length}
             </p>
             <button type="button" onClick={onClose} className="min-h-11 cursor-pointer rounded-full px-4 text-xs tracking-[0.2em] uppercase opacity-70 hover:opacity-100">
               Close
