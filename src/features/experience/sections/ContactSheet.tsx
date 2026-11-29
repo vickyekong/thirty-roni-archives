@@ -1,22 +1,27 @@
 import { motion, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { cn } from '@/lib/cn'
-import { dateWrittenOnFile, useExperience, useMedia, type ResolvedMedia } from '../data'
+import { signMedia } from '@/lib/media'
+import { dateWrittenOnFile, publicPath, useExperience, type ResolvedMedia } from '../data'
 import { SectionHeader } from '../ui'
 
 const WATCH_MS = 4500
 
 /** Photographs and videos gathered for her that have not been given a story. */
 export function ContactSheet() {
-  const { data } = useExperience()
-  const media = useMedia()
+  const { data, thumbs } = useExperience()
   const reduce = useReducedMotion()
   const [index, setIndex] = useState<number | null>(null)
   const [watching, setWatching] = useState(false)
   const [direction, setDirection] = useState(1)
   const items = useMemo(
-    () => data.loosePhotoIds.map(media).filter((item): item is ResolvedMedia => item !== null),
-    [data.loosePhotoIds, media],
+    () =>
+      data.loosePhotoIds.flatMap((id) => {
+        const row = data.media[id]
+        if (!row || (row.kind !== 'image' && row.kind !== 'video')) return []
+        return [{ ...row, url: row.kind === 'image' ? (thumbs[id] ?? '') : '' }]
+      }),
+    [data.loosePhotoIds, data.media, thumbs],
   )
   const groups = useMemo(() => groupByYear(items), [items])
   const setWatchingTo = useCallback((next: boolean) => setWatching(next), [])
@@ -78,7 +83,7 @@ export function ContactSheet() {
         ) : (
           <div className="flex flex-col gap-16">
             {groups.map((group) => (
-              <section key={group.label} aria-label={group.label}>
+              <section key={group.label} aria-label={group.label} className="[contain-intrinsic-size:auto_32rem] [content-visibility:auto]">
                 <h3 className="display mb-6 text-5xl text-gold-bright tabular-nums sm:text-6xl">{group.label}</h3>
                 <ul className="grid auto-rows-[7.5rem] grid-cols-2 gap-2 sm:auto-rows-[9.5rem] sm:grid-cols-4 sm:gap-3 lg:grid-cols-6">
                   {group.items.map(({ item, index: at }, slot) => (
@@ -145,13 +150,24 @@ function labelFor(item: ResolvedMedia) {
 function Frame({ item }: { item: ResolvedMedia }) {
   if (item.kind === 'video') {
     return (
-      <>
-        <video src={item.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
-        <span className="absolute right-2 bottom-2 rounded-full bg-midnight/80 px-2 py-1 text-[0.625rem] tracking-[0.18em] text-ivory uppercase">Play</span>
-      </>
+      <span className="absolute inset-0 grid place-items-center bg-midnight">
+        <span className="rounded-full bg-midnight/80 px-3 py-1 text-[0.625rem] tracking-[0.18em] text-ivory uppercase">Play</span>
+      </span>
     )
   }
-  return <img src={item.url} alt="" width={item.width ?? undefined} height={item.height ?? undefined} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+  if (!item.url) return null
+  return (
+    <img
+      src={item.url}
+      alt=""
+      width={item.width ?? undefined}
+      height={item.height ?? undefined}
+      loading="lazy"
+      decoding="async"
+      fetchPriority="low"
+      className="h-full w-full object-cover"
+    />
+  )
 }
 
 function Reel({
@@ -179,6 +195,21 @@ function Reel({
   const item = index === null ? null : items[index]
   const open = index !== null
   const startX = useRef<number | null>(null)
+  const [views, setViews] = useState<Record<string, string>>({})
+  const viewUrl = item ? (views[item.id] ?? '') : ''
+
+  useEffect(() => {
+    if (!item || views[item.id]) return
+    let active = true
+    const opened = item
+    void signMedia([{ id: opened.id, bucket: opened.bucket, storage_path: publicPath(opened, 'view') }]).then((signed) => {
+      const url = signed[opened.id]
+      if (active && url) setViews((prev) => (prev[opened.id] ? prev : { ...prev, [opened.id]: url }))
+    })
+    return () => {
+      active = false
+    }
+  }, [item, views])
 
   useEffect(() => {
     const dialog = ref.current
@@ -270,24 +301,28 @@ function Reel({
               className="flex h-full items-center justify-center px-4 sm:px-16"
             >
               {item.kind === 'video' ? (
-                <video
-                  ref={videoRef}
-                  key={item.id}
-                  controls
-                  playsInline
-                  preload="metadata"
-                  muted={watching}
-                  src={item.url}
-                  aria-label={labelFor(item)}
-                  className="max-h-[72dvh] w-full bg-black"
-                  onEnded={() => {
-                    if (!watching) return
-                    if (atEnd) onWatch(false)
-                    else onStep(1)
-                  }}
-                />
+                viewUrl ? (
+                  <video
+                    ref={videoRef}
+                    key={item.id}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    muted={watching}
+                    src={viewUrl}
+                    aria-label={labelFor(item)}
+                    className="max-h-[72dvh] w-full bg-black"
+                    onEnded={() => {
+                      if (!watching) return
+                      if (atEnd) onWatch(false)
+                      else onStep(1)
+                    }}
+                  />
+                ) : (
+                  <p className="text-sm tracking-[0.16em] text-ivory/60 uppercase">Opening</p>
+                )
               ) : (
-                <img src={item.url} alt={item.alt_text ?? ''} className="max-h-[72dvh] w-auto max-w-full object-contain" />
+                <img src={viewUrl || item.url} alt={item.alt_text ?? ''} className="max-h-[72dvh] w-auto max-w-full object-contain" />
               )}
             </motion.div>
           </div>

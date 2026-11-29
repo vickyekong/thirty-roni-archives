@@ -10,7 +10,7 @@ type Props = { preview: boolean; live: boolean; roni: boolean; onExitPeek?: () =
 /** With `onExitPeek` this is the public sneak peek: no data is loaded, only placeholders. `onBack` opens the real published archive and can return to the countdown. */
 export function ExperienceApp({ preview, live, roni, onExitPeek, onBack }: Props) {
   const peek = Boolean(onExitPeek)
-  const { data, urls, error } = useExperienceData({ peek, curator: preview })
+  const { data, urls, thumbs, error } = useExperienceData({ peek, curator: preview })
   const [entered, setEntered] = useState(false)
 
   if (error)
@@ -30,7 +30,7 @@ export function ExperienceApp({ preview, live, roni, onExitPeek, onBack }: Props
     )
 
   return (
-    <ExperienceContext value={{ data, urls, preview: preview || peek, peek, roni }}>
+    <ExperienceContext value={{ data, urls, thumbs: thumbs ?? {}, preview: preview || peek, peek, roni }}>
       {entered ? (
         <Archive />
       ) : (

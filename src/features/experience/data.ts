@@ -26,6 +26,10 @@ export type ExpMedia = MediaRef & {
   transcript: string | null
   width: number | null
   height: number | null
+  /** Smaller copy for chapters and the full-screen view. The original stays at storage_path. */
+  display_path?: string | null
+  /** Small copy for the picture grid. */
+  thumb_path?: string | null
   original_filename?: string | null
   created_at?: string
 }
@@ -197,7 +201,19 @@ export const MEMORY_CATEGORIES = [
 
 export const categoryLabel = (value: string) => MEMORY_CATEGORIES.find((c) => c.value === value)?.label ?? value
 
-const MEDIA_COLUMNS = 'id, bucket, storage_path, kind, mime_type, alt_text, caption, transcript, width, height'
+const MEDIA_COLUMNS =
+  'id, bucket, storage_path, display_path, thumb_path, kind, mime_type, alt_text, caption, transcript, width, height'
+
+/** The file a visitor should be given. Photographs use the smaller copy when one exists. */
+export function publicPath(item: ExpMedia, which: 'view' | 'thumb' = 'view') {
+  if (item.kind !== 'image') return item.storage_path
+  if (which === 'thumb') return item.thumb_path || item.display_path || item.storage_path
+  return item.display_path || item.storage_path
+}
+
+function publicRef(item: ExpMedia, which: 'view' | 'thumb'): MediaRef {
+  return { id: item.id, bucket: item.bucket, storage_path: publicPath(item, which) }
+}
 const bySort = (a: { sort_order: number }, b: { sort_order: number }) => a.sort_order - b.sort_order
 
 /**
@@ -484,6 +500,7 @@ const RESIGN_EVERY_MS = 45 * 60 * 1000
 export function useExperienceData({ peek = false, curator = false }: { peek?: boolean; curator?: boolean } = {}) {
   const [data, setData] = useState<Experience | null>(peek ? EMPTY_EXPERIENCE : null)
   const [urls, setUrls] = useState<Record<string, string>>({})
+  const [thumbs, setThumbs] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -491,15 +508,18 @@ export function useExperienceData({ peek = false, curator = false }: { peek?: bo
     let active = true
     loadExperience({ curator })
       .then(async (exp) => {
-        const priority = Object.values(exp.media).filter((item) => !exp.loosePhotoIds.includes(item.id))
+        const loose = new Set(exp.loosePhotoIds)
+        const priority = Object.values(exp.media).filter((item) => !loose.has(item.id)).map((item) => publicRef(item, 'view'))
         const signed = await signMedia(priority)
         if (!active) return
         setUrls(signed)
         setData(exp)
-        const rest = exp.loosePhotoIds.map((id) => exp.media[id]).filter((item) => item !== undefined)
-        if (rest.length === 0) return
-        const more = await signMedia(rest)
-        if (active) setUrls((prev) => ({ ...prev, ...more }))
+        const pictures = exp.loosePhotoIds.map((id) => exp.media[id]).filter((item): item is ExpMedia => item?.kind === 'image')
+        for (let start = 0; start < pictures.length; start += 24) {
+          const more = await signMedia(pictures.slice(start, start + 24).map((item) => publicRef(item, 'thumb')))
+          if (!active) return
+          setThumbs((prev) => ({ ...prev, ...more }))
+        }
       })
       .catch(() => active && setError('The archive could not be loaded. Please refresh to try again.'))
     return () => {
@@ -509,18 +529,24 @@ export function useExperienceData({ peek = false, curator = false }: { peek?: bo
 
   useEffect(() => {
     if (!data) return
+    const loose = new Set(data.loosePhotoIds)
     const id = window.setInterval(() => {
-      void signMedia(Object.values(data.media)).then((next) => setUrls((prev) => ({ ...prev, ...next })))
+      const placed = Object.values(data.media).filter((item) => !loose.has(item.id)).map((item) => publicRef(item, 'view'))
+      const pictures = data.loosePhotoIds.map((mediaId) => data.media[mediaId]).filter((item): item is ExpMedia => item?.kind === 'image')
+      void signMedia(placed).then((next) => setUrls((prev) => ({ ...prev, ...next })))
+      void signMedia(pictures.map((item) => publicRef(item, 'thumb'))).then((next) => setThumbs((prev) => ({ ...prev, ...next })))
     }, RESIGN_EVERY_MS)
     return () => window.clearInterval(id)
   }, [data])
 
-  return { data, urls, error }
+  return { data, urls, thumbs, error }
 }
 
 type ExperienceContextValue = {
   data: Experience
   urls: Record<string, string>
+  /** Small copies for the picture grid. A video has no entry until it is opened. */
+  thumbs: Record<string, string>
   /** Curator preview: empty sections show labelled placeholders that Roni never sees. */
   preview: boolean
   /** Public sneak peek before launch: placeholders only, no curator links. */
