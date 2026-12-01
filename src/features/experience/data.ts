@@ -434,6 +434,11 @@ export async function loadExperience({ curator = false }: { curator?: boolean } 
     ...chapterOne.moments.flatMap((m) => [...m.mediaIds, m.narrationId]),
   ].filter((x): x is string => Boolean(x))
   const placed = new Set<string>([...mediaIds, ...chapterOneMedia])
+  const galleryRaw = editorial.get('picture_gallery')
+  const galleryIds =
+    galleryRaw && typeof galleryRaw === 'object' && Array.isArray((galleryRaw as { mediaIds?: unknown }).mediaIds)
+      ? new Set((galleryRaw as { mediaIds: unknown[] }).mediaIds.filter((id): id is string => typeof id === 'string'))
+      : new Set<string>()
   const collectPlaced = (value: unknown) => {
     if (typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) placed.add(value)
     else if (Array.isArray(value)) value.forEach(collectPlaced)
@@ -449,7 +454,7 @@ export async function loadExperience({ curator = false }: { curator?: boolean } 
     .eq('is_published', true)
     .eq('is_sample', false)
   if (libraryError) throw libraryError
-  const loose = ((library ?? []) as ExpMedia[]).filter((image) => !placed.has(image.id)).sort(byNewestFirst)
+  const loose = ((library ?? []) as ExpMedia[]).filter((image) => !placed.has(image.id) || galleryIds.has(image.id)).sort(byNewestFirst)
   const media = chapterOneDraft ? await loadMedia(mediaIds, chapterOneMedia) : await loadMedia([...mediaIds, ...chapterOneMedia])
   for (const image of loose) media[image.id] = image
 
