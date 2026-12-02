@@ -241,6 +241,37 @@ async function loadMedia(ids: string[], draftIds: string[] = []) {
 type SourceRow = { is_sample: boolean; contribution_id?: string | null; contributor_id?: string | null }
 type ContributorName = { full_name: string; relationship: string | null }
 
+const HER_EXCELLENCY_ID = 'f249cb7e-85d0-41fc-be2a-42797c6b01d6'
+const FEDERAL_GOVERNMENT_ID = '8b147098-88d4-42a9-8960-613255c73449'
+const DASSIE_ID = '0c011cbe-9ba6-4ce8-9ed6-f5675a73f49a'
+const OKPE_ID = 'f3e68dd3-4fc3-4450-83d7-13c392fd781a'
+const PREVIOUS_MUM_MESSAGE = `Happy 30th birthday, Veronica!
+Watching you grow into the strong, kind woman you are today is my greatest pride.
+Thirty isn't a deadline-it's a launchpad, and your best chapters are just beginning.
+Step into this new decade with confidence, knowing I am always in your corner.
+With all my love,
+Mum`
+const MUM_MESSAGE = `So this is 30 already! 💃💃💃. When it comes to you I can never lack words to describe you. From conception to delivery, I had the easiest labour ever because my angel 😇 was already thinking 🤔 of not stressing me from the womb.😂. You can be so coordinated I would wonder who's the senior amongst us. I think 🤔 you became the senior in everything even before you were conceived. The way you will lay your tiny fingers on my tommy and pay for your siblings to come out sound and okay. The way you will run around, most times unnoticed because you were so tiny, picking things up and putting them back in their original positions. I would watch you secretly smiling 😃 😊 to myself and thinking this one is already becoming a woman before her tiny legs can even carry her. When your brother came along, you loved to sit and watch me bath him bringing everything I would need and placing them in the other of preference I would need them in the process. I wish phones were in existence then 😕. Now you are already 30 and I'm wondering 🤔 how the years went by so fast. You are a daughter that would make every woman proud to be called a mother. In every way, you have become a second version of me I'm so grateful are my own daughter. I love you beyond the true meaning behind the word itself. You will keep getting better in all that you do and become going forward. As you have touched everyone's life in one way or the other, I pray you never get hurt in this life or next. (If there's one) 😂`
+
+/** Keeps the published cards correct until migration 20261202113000 is applied. */
+function correctFamilyCards(people: Person[]): Person[] {
+  const corrected = people.map((person) => {
+    if (person.id === HER_EXCELLENCY_ID && person.message === PREVIOUS_MUM_MESSAGE) return { ...person, message: MUM_MESSAGE }
+    if (person.id === FEDERAL_GOVERNMENT_ID && person.message) return { ...person, message: person.message.replace('Adiah Udo', 'Adiaha Udo') }
+    if (person.id === DASSIE_ID && person.message) {
+      return { ...person, message: person.message.replaceAll('titagaggg', 'tittaaaa').replaceAll('titaggag', 'tittaaaa') }
+    }
+    return person
+  })
+  const okpe = corrected.findIndex((person) => person.id === OKPE_ID)
+  const dassie = corrected.findIndex((person) => person.id === DASSIE_ID)
+  if (okpe > dassie && dassie >= 0) {
+    const [brother] = corrected.splice(okpe, 1)
+    if (brother) corrected.splice(dassie, 0, brother)
+  }
+  return corrected
+}
+
 /**
  * Loads the published Original Thirty. Row-level security already limits what each viewer
  * may read; the explicit `is_published` filters keep a curator's preview identical to
@@ -385,7 +416,7 @@ export async function loadExperience({ curator = false }: { curator?: boolean } 
     source: tag(m),
   }))
 
-  const peopleList: Person[] = (people.data ?? []).map((p) => ({
+  const peopleList = correctFamilyCards((people.data ?? []).map((p) => ({
     id: p.id,
     contributorId: p.contributor_id,
     name: p.display_name,
@@ -396,7 +427,7 @@ export async function loadExperience({ curator = false }: { curator?: boolean } 
     voiceId: p.voice_media_id,
     videoId: p.video_media_id,
     source: tag(p),
-  }))
+  })))
 
   const wishList: Wish[] = (wishes.data ?? []).map((w) => ({
     id: w.id,
