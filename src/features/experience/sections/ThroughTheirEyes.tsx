@@ -5,9 +5,15 @@ import { Dialog, MediaPlayer, monogram, Photo, PreviewEmpty, SectionHeader, Sour
 
 /** A message this long is a letter. Shorter notes stay on the card. */
 const LETTER_LENGTH = 800
+const LETTER_PREVIEW_LENGTH = 160
 
-function openingLine(message: string) {
-  return message.split(/\n\s*\n/).map((part) => part.trim()).find(Boolean) ?? message
+function letterPreview(message: string) {
+  const opening = message.split(/\n/).map((line) => line.trim()).find(Boolean) ?? message.trim()
+  if (opening.length <= LETTER_PREVIEW_LENGTH) return opening
+
+  const excerpt = opening.slice(0, LETTER_PREVIEW_LENGTH + 1)
+  const lastSpace = excerpt.lastIndexOf(' ')
+  return `${excerpt.slice(0, lastSpace > 0 ? lastSpace : LETTER_PREVIEW_LENGTH).trimEnd()}…`
 }
 
 function PersonCard({ person, index, onOpenLetter }: { person: Person; index: number; onOpenLetter: (person: Person) => void }) {
@@ -42,7 +48,7 @@ function PersonCard({ person, index, onOpenLetter }: { person: Person; index: nu
           {person.relationship && <p className="mt-1 text-xs tracking-[0.25em] text-gold uppercase">{person.relationship}</p>}
           {person.message && (
             <blockquote className="mt-5 font-serif text-xl leading-relaxed whitespace-pre-line text-ivory/85 italic">
-              “{letter ? openingLine(person.message) : person.message}”
+              “{letter ? letterPreview(person.message) : person.message}”
             </blockquote>
           )}
           {letter && (
