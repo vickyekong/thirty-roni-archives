@@ -112,7 +112,7 @@ export function GatePage({ access, onLaunch, onExplore }: Props) {
           )}
         </motion.div>
 
-        {onExplore && countdown && !countdown.done && (
+        {onExplore && settings && (
           <motion.div {...fade(1.1)} className="mt-10">
             <button
               type="button"
