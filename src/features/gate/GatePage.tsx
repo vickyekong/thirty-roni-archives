@@ -102,9 +102,7 @@ export function GatePage({ access, onLaunch, onExplore }: Props) {
             </LiquidGlass>
           ) : open ? (
             <p className="font-serif text-2xl text-gold-bright">The archive is open.</p>
-          ) : (
-            <p className="font-serif text-2xl text-ivory/80">Almost ready.</p>
-          )}
+          ) : null}
           {settings && (
             <p className="mt-6 text-xs tracking-[0.2em] text-grey uppercase">
               {formatInLagos(settings.launch_at, { day: 'numeric', month: 'long', year: 'numeric' })} · Lagos
